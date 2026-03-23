@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="淳の結晶">
+    
+    <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/826/826070.png">
+    
+    <title>淳の結晶</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/vue@2.7.14/dist/vue.js"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;500;700&display=swap');
+        
+        * {
+            -webkit-user-select: auto !important;
+            user-select: auto !important;
+            -webkit-touch-callout: none;
+        }
+
+        body { 
+            background-color: #F7F9FC; 
+            font-family: 'Noto Serif TC', serif; 
+            -webkit-tap-highlight-color: rgba(0,0,0,0);
+            padding-top: env(safe-area-inset-top);
+        }
+        
+        .app-container { 
+            max-width: 480px; 
+            margin: 0 auto; 
+            min-height: 100vh; 
+            background-color: #ffffff; 
+            padding-bottom: calc(100px + env(safe-area-inset-bottom)); 
+            box-shadow: 0 0 40px rgba(0,0,0,0.03); 
+            position: relative; 
+        }
+        
+        input, select, textarea, [contenteditable="true"] {
+            -webkit-user-select: text !important;
+            user-select: text !important;
+            pointer-events: auto !important;
+            cursor: text !important;
+            -webkit-appearance: none;
+            position: relative;
+            z-index: 50;
+            font-size: 16px !important;
+        }
+
+        .select-box-sm {
+            font-size: 13px !important;
+            padding: 10px 8px !important;
+        }
+
+        .header-section { 
+            position: relative; 
+            height: 400px; 
+            border-bottom-left-radius: 45px; 
+            border-bottom-right-radius: 45px; 
+            overflow: hidden; 
+            transition: 0.5s;
+            background-color: #E2E8F0;
+        }
+        
+        .header-img { 
+            position: absolute; 
+            width: 100%; 
+            height: 100%; 
+            object-fit: cover; 
+            object-position: center; 
+            z-index: 1; 
+        }
+
+        .header-overlay { 
+            position: absolute; 
+            inset: 0; 
+            background: linear-gradient(to bottom, 
+                rgba(255,255,255,0.05) 0%, 
+                rgba(255,255,255,0.3) 50%, 
+                rgba(255,255,255,0.9) 100%); 
+            z-index: 2; 
+        }
+
+        .header-content { position: relative; z-index: 10; padding: 30px 25px; color: #2C3E50; }
+        
+        .weather-icon-animate {
+            animation: weather-float 4s ease-in-out infinite;
+            filter: drop-shadow(0 4px 8px rgba(0,0,0,0.1));
+        }
+        @keyframes weather-float {
+            0%, 100% { transform: translateY(0) rotate(0deg); }
+            50% { transform: translateY(-10px) rotate(5deg); }
+        }
+
+        .card { background: white; border-radius: 30px; padding: 24px; box-shadow: 0 10px 30px rgba(0,0,0,0.02); border: 1px solid #F0F4F8; margin-bottom: 24px; }
+        .section-title { font-size: 16px; font-weight: 700; color: #34495E; margin-bottom: 20px; display: flex; align-items: center; }
+        .color-dot { width: 40px; height: 40px; border-radius: 50%; border: 4px solid white; cursor: pointer; transition: 0.3s; box-shadow: 0 4px 15px rgba(0,0,0,0.08); }
+        .color-dot.active { transform: translateY(-8px); border-color: #34495E; }
+        .tab-btn { flex: 1; padding: 14px; text-align: center; border-radius: 22px; font-size: 14px; cursor: pointer; font-weight: bold; border: none; transition: 0.3s; }
+        .input-box, .select-box { background: #F8FBFF; border-radius: 18px; padding: 14px; width: 100%; border: 1px solid #E6EEF5; font-size: 16px; margin-bottom: 12px; outline: none; }
+        .settlement-card { background: #F8FBFF; border-radius: 20px; padding: 15px; border-left: 5px solid transparent; }
+        .currency-tag { font-size: 11px; font-weight: 800; padding: 2px 10px; border-radius: 8px; margin-bottom: 8px; display: inline-block; }
+        .toggle-switch { width: 44px; height: 22px; background: #E2E8F0; border-radius: 20px; position: relative; transition: 0.3s; cursor: pointer; }
+        .toggle-switch::after { content: ''; position: absolute; width: 18px; height: 18px; background: white; border-radius: 50%; top: 2px; left: 2px; transition: 0.3s; }
+        .toggle-active { background: #34495E; }
+        .toggle-active::after { left: 24px; }
+        .trip-item { cursor: pointer; transition: 0.2s; }
+        .trip-item:active { transform: scale(0.98); }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+    </style>
+</head>
+<body>
+
+<div id="app" class="app-container">
+    
+    <div v-if="!activeTrip" class="p-6 animate-fade-in">
+        <div class="flex justify-between items-center mb-8">
+            <h2 class="text-3xl font-extrabold text-slate-800">我的旅程</h2>
+            <div class="w-12 h-12 bg-slate-100 rounded-full flex items-center justify-center">
+                <i class="fa-solid fa-plane-departure text-slate-400"></i>
+            </div>
+        </div>
+
+        <div v-for="trip in trips" :key="trip.id" @click="selectTrip(trip)" class="card trip-item flex justify-between items-center mb-4">
+            <div>
+                <h3 class="font-bold text-lg text-slate-700">{{ trip.name }}</h3>
+                <p class="text-xs text-slate-400">{{ trip.members.length }} 位旅伴 · {{ (trip.expenses || []).length }} 筆支出</p>
+            </div>
+            <button @click.stop="deleteTrip(trip.id)" class="text-slate-300 hover:text-rose-400 p-2">
+                <i class="fa-solid fa-trash-can"></i>
+            </button>
+        </div>
+
+        <div class="card bg-slate-50 border-dashed border-2 border-slate-200 shadow-none py-8 flex flex-col items-center justify-center">
+            <input v-model="newTripName" class="input-box w-full mb-4 text-center" placeholder="輸入新旅程名稱">
+            <button @click="createTrip" class="px-8 py-3 rounded-2xl text-white font-bold bg-slate-800 shadow-lg">
+                <i class="fa-solid fa-plus mr-2"></i>開啟新旅程
+            </button>
+        </div>
+    </div>
+
+    <div v-if="activeTrip">
+        <div class="header-section" :style="{ background: themes[activeTrip.themeKey].gradient }">
+            <img v-if="activeTrip.coverImage" :src="activeTrip.coverImage" class="header-img">
+            <div class="header-overlay"></div>
+            
+            <button @click="activeTrip = null" class="absolute top-6 left-6 z-50 bg-white/40 backdrop-blur-md px-4 py-2 rounded-full border border-white/50 text-xs font-bold text-slate-700">
+                <i class="fa-solid fa-chevron-left mr-1"></i> 返回
+            </button>
+
+            <label class="absolute top-6 right-6 z-50 bg-white/40 backdrop-blur-lg w-10 h-10 rounded-full flex items-center justify-center border border-white/50 cursor-pointer">
+                <input type="file" accept="image/*" @change="uploadImage" style="display:none">
+                <i class="fa-solid fa-camera text-slate-700"></i>
+            </label>
+            
+            <div class="header-content mt-8">
+                <h1 contenteditable="true" inputmode="text" class="text-2xl font-bold text-slate-800 mb-2" @blur="updateTripName">{{ activeTrip.name }}</h1>
+                
+                <div class="flex justify-between items-start">
+                    <div>
+                        <div class="text-7xl font-extrabold text-slate-800 leading-tight">{{ weather.temp }}°</div>
+                        <div class="text-sm font-bold text-slate-700 flex items-center gap-1 mt-1">
+                            <i class="fa-solid fa-location-dot"></i> {{ activeTrip.location.label }} · {{ weather.description }}
+                        </div>
+                        <div class="text-xs font-medium text-slate-500 mt-1">
+                            {{ weather.high }}° / {{ weather.low }}° · 體感 {{ weather.apparent }}°
+                        </div>
+                    </div>
+                    <div class="flex flex-col items-center">
+                        <i :class="[weather.icon, 'weather-icon-animate']" class="text-6xl mb-3" :style="{color: weather.iconColor}"></i>
+                        <div class="bg-white/60 backdrop-blur-sm rounded-2xl p-2 text-[10px] font-bold text-slate-600 shadow-sm border border-white/50">
+                            <div class="flex items-center gap-1 mb-1"><i class="fa-solid fa-droplet text-blue-400"></i> 雨: {{ weather.rain_prob }}%</div>
+                            <div class="flex items-center gap-1"><i class="fa-solid fa-snowflake text-blue-300"></i> 雪: {{ weather.snow_prob }}%</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex gap-3 mt-6 overflow-x-auto pb-4 no-scrollbar">
+                    <div v-for="h in weather.hourly" class="min-w-[70px] bg-white/50 backdrop-blur-sm rounded-2xl p-3 flex flex-col items-center border border-white/40 shadow-sm">
+                        <span class="text-[10px] text-slate-500 font-bold mb-2">{{ h.time }}</span>
+                        <span class="text-sm font-extrabold text-slate-800 mb-1">{{ h.temp }}°</span>
+                        <span class="text-[9px] text-slate-300 font-bold">{{ h.pop }}%</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="flex p-5 gap-2 overflow-x-auto no-scrollbar">
+            <button v-for="tab in tabs" @click="currentTab = tab.id" 
+                    :class="['tab-btn min-w-[80px]', currentTab === tab.id ? 'text-white shadow-lg' : 'bg-slate-50 text-slate-400']"
+                    :style="currentTab === tab.id ? { background: themes[activeTrip.themeKey].gradient } : {}">
+                <i :class="tab.icon" class="mr-1"></i>{{ tab.name }}
+            </button>
+        </div>
+
+        <main class="px-5">
+            <div v-if="currentTab === 'packing'">
+                <div v-for="(category, cIndex) in activeTrip.packingData" :key="cIndex" class="card">
+                    <div class="flex justify-between items-center mb-5">
+                        <h3 class="section-title mb-0" :style="{color: themes[activeTrip.themeKey].primary}">{{ category.name }}</h3>
+                        <button @click="removeCategory(cIndex)" class="text-slate-300"><i class="fa-solid fa-trash-can text-xs"></i></button>
+                    </div>
+                    <div v-for="(item, iIndex) in category.items" :key="iIndex" @click="toggleItem(cIndex, iIndex)" class="flex items-center py-4 border-b border-slate-50 cursor-pointer">
+                        <i :class="item.checked ? 'fa-solid fa-circle-check' : 'fa-regular fa-circle'" :style="{color: item.checked ? themes[activeTrip.themeKey].primary : '#E2E8F0'}" class="mr-4 text-xl"></i>
+                        <span :class="{'line-through text-slate-300': item.checked}" class="text-[14px] font-bold text-slate-600">{{ item.text }}</span>
+                    </div>
+                    <div class="mt-5 flex gap-2 items-center">
+                        <input v-model="newItemTexts[cIndex]" class="flex-1 min-w-0 bg-slate-50 rounded-2xl p-3 text-sm outline-none" placeholder="新增清單項目...">
+                        <button @click="addItem(cIndex)" class="w-11 h-11 flex-shrink-0 rounded-2xl text-white flex items-center justify-center shadow-sm" :style="{background: themes[activeTrip.themeKey].gradient}"><i class="fa-solid fa-plus"></i></button>
+                    </div>
+                </div>
+                <div class="card bg-slate-50 border-dashed border border-slate-200">
+                    <div class="section-title text-slate-400 text-sm mb-3">新增行李類別</div>
+                    <div class="flex gap-2 items-center">
+                        <input v-model="newCategoryName" class="flex-1 min-w-0 bg-white rounded-2xl p-3 text-sm outline-none border border-slate-100" placeholder="例如：盥洗用品...">
+                        <button @click="addNewCategory" class="px-4 h-11 flex-shrink-0 rounded-2xl text-white text-xs font-bold" :style="{background: themes[activeTrip.themeKey].gradient}">新增類別</button>
+                    </div>
+                </div>
+            </div>
+
+            <div v-if="currentTab === 'expense'" class="animate-fade-in space-y-6">
+                <div class="card">
+                    <div class="section-title" :style="{color: themes[activeTrip.themeKey].primary}"><i class="fa-solid fa-users mr-2"></i>管理旅伴</div>
+                    <div class="flex flex-wrap gap-2 mb-4">
+                        <span v-for="(p, idx) in activeTrip.members" :key="idx" :style="{backgroundColor: themes[activeTrip.themeKey].primary + '15', color: themes[activeTrip.themeKey].primary, borderColor: themes[activeTrip.themeKey].primary + '30'}" class="px-4 py-2 rounded-full text-xs font-bold border">
+                            {{ p }} <i class="fa-solid fa-times ml-2 cursor-pointer" v-if="p !== '自己'" @click="removeMember(idx)"></i>
+                        </span>
+                    </div>
+                    <div class="flex gap-2">
+                        <input v-model="newMemberName" class="flex-1 input-box mb-0" placeholder="姓名">
+                        <button @click="addMember" class="px-6 rounded-2xl text-white font-bold" :style="{background: themes[activeTrip.themeKey].gradient}">新增</button>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="section-title" :style="{color: themes[activeTrip.themeKey].primary}"><i class="fa-solid fa-coins mr-2"></i>新增支出</div>
+                    <input v-model="newExpense.title" class="input-box" placeholder="項目名稱">
+                    <input v-model="newExpense.date" type="date" class="input-box mb-2 !text-xs">
+                    <div class="flex gap-2 mb-2">
+                        <select v-model="newExpense.currency" class="w-2/5 select-box select-box-sm">
+                            <option value="TWD">台幣 TWD</option>
+                            <option value="KRW">韓元 KRW</option>
+                            <option value="JPY">日幣 JPY</option>
+                        </select>
+                        <input v-model.number="newExpense.rawAmount" type="number" inputmode="decimal" class="flex-1 input-box" placeholder="金額">
+                    </div>
+                    <label class="text-[10px] font-bold text-slate-400 ml-2 block mb-2 uppercase">支付人</label>
+                    <select v-model="newExpense.payer" class="select-box select-box-sm">
+                        <option v-for="m in activeTrip.members" :value="m">{{ m }}</option>
+                    </select>
+                    <label class="text-[10px] font-bold text-slate-400 ml-2 block mb-2 uppercase">分攤對象</label>
+                    <div class="flex flex-wrap gap-2 mb-4 px-2">
+                        <div v-for="m in activeTrip.members" :key="'split-'+m" @click="toggleSplitMember(m)" :style="newExpense.splitWith && newExpense.splitWith.includes(m) ? { background: themes[activeTrip.themeKey].gradient, color: 'white', borderColor: 'transparent' } : {}" class="px-3 py-1 rounded-lg text-xs font-bold cursor-pointer border border-slate-200 text-slate-400">
+                            {{ m }}
+                        </div>
+                    </div>
+                    <button @click="addExpense" class="w-full py-4 rounded-2xl text-white font-bold shadow-md" :style="{background: themes[activeTrip.themeKey].gradient}">儲存紀錄</button>
+                </div>
+
+                <div class="card">
+                    <div class="section-title" :style="{color: themes[activeTrip.themeKey].primary}"><i class="fa-solid fa-calculator mr-2"></i>自動結算</div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-[10px] font-bold text-slate-400">統一換算台幣</span>
+                        <div class="toggle-switch" :class="{'toggle-active': useTwdSettlement}" @click="useTwdSettlement = !useTwdSettlement"></div>
+                    </div>
+                    
+                    <div v-if="Object.keys(groupedSettlements).length > 0">
+                        <div v-for="(list, cur) in groupedSettlements" :key="cur" class="mb-6 last:mb-0">
+                            <div class="currency-tag" :style="{backgroundColor: themes[activeTrip.themeKey].primary + '20', color: themes[activeTrip.themeKey].primary}">
+                                {{ cur === 'TWD' ? '台幣 TWD' : cur === 'KRW' ? '韓元 KRW' : '日幣 JPY' }} 結算
+                            </div>
+                            <div v-for="(s, idx) in list" :key="cur+idx" :style="{ borderLeftColor: themes[activeTrip.themeKey].primary }" class="settlement-card mb-2 text-sm font-bold text-slate-700">
+                                {{ s.text }}
+                            </div>
+                        </div>
+                    </div>
+                    <p v-else class="text-center text-slate-300 py-4 text-sm font-bold tracking-widest">目前無欠帳</p>
+                </div>
+
+                <div class="card">
+                    <div class="section-title justify-between mb-2" :style="{color: themes[activeTrip.themeKey].primary}">
+                        <span class="flex items-center"><i class="fa-solid fa-list-ul mr-2"></i>支出明細</span>
+                    </div>
+                    
+                    <div v-if="expenseDates.length > 0" class="flex gap-2 overflow-x-auto no-scrollbar mb-4 pb-1">
+                        <span @click="filterDate = null" 
+                              :class="['px-3 py-1.5 rounded-full text-[10px] font-bold border-2 whitespace-nowrap cursor-pointer transition-all active:scale-95', !filterDate ? 'border-transparent text-white shadow-md' : 'border-slate-200 text-slate-400 bg-white']"
+                              :style="!filterDate ? { background: themes[activeTrip.themeKey].gradient } : {}">
+                            全部
+                        </span>
+                        <span v-for="date in expenseDates" :key="date" 
+                              @click="filterDate = filterDate === date ? null : date"
+                              :class="['px-3 py-1.5 rounded-full text-[10px] font-bold border-2 whitespace-nowrap cursor-pointer transition-all active:scale-95', filterDate === date ? 'border-transparent text-white shadow-md' : 'border-slate-200 text-slate-400 bg-white']"
+                              :style="filterDate === date ? { background: themes[activeTrip.themeKey].gradient } : {}">
+                            {{ date }}
+                        </span>
+                    </div>
+                    <div v-if="filteredExpenses.length > 0" class="space-y-3">
+                        <div v-for="(exp, eIdx) in filteredExpenses" :key="eIdx" 
+                             class="flex justify-between items-center p-4 bg-slate-50 rounded-2xl border border-slate-100">
+                            <div class="flex-1">
+                                <div class="flex items-center gap-2">
+                                    <span class="font-bold text-slate-700 text-sm">{{ exp.title }}</span>
+                                    <span class="text-[9px] bg-slate-50 border border-slate-200 px-1.5 py-0.5 rounded text-slate-400 font-bold">
+                                        {{ exp.date }}
+                                    </span>
+                                    <span class="text-[9px] px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-400 font-bold uppercase">
+                                        {{ exp.payer }} 付
+                                    </span>
+                                </div>
+                                <div class="text-[11px] text-slate-400 mt-1 font-medium">
+                                    {{ exp.currency }} {{ exp.rawAmount.toLocaleString() }} 
+                                    <span class="mx-1 opacity-30">|</span> 
+                                    分攤: {{ exp.splitWith.join(', ') }}
+                                </div>
+                            </div>
+                            <button @click="removeExpenseByItem(exp)" class="text-slate-300 hover:text-rose-400 p-2 transition-colors">
+                                <i class="fa-solid fa-xmark"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <p v-else class="text-center text-slate-300 py-4 text-sm font-bold tracking-widest">
+                        {{ filterDate ? '該日期無支出' : '目前無消費紀錄' }}
+                    </p>
+                </div>
+            </div>
+
+            <div v-if="currentTab === 'shopping'" class="animate-fade-in space-y-6">
+                <div class="card">
+                    <div class="section-title" :style="{color: themes[activeTrip.themeKey].primary}"><i class="fa-solid fa-cart-plus mr-2"></i>新增想買商品</div>
+                    
+                    <div class="flex gap-4 mb-4">
+                        <div @click="$refs.shopImgInput.click()" class="w-20 h-20 flex-shrink-0 bg-slate-50 border-2 border-dashed border-slate-200 rounded-2xl flex flex-col items-center justify-center cursor-pointer overflow-hidden">
+                            <img v-if="newShopItem.image" :src="newShopItem.image" class="w-full h-full object-cover">
+                            <template v-else>
+                                <i class="fa-solid fa-image text-slate-300 text-lg mb-1"></i>
+                                <span class="text-[8px] text-slate-400">上傳</span>
+                            </template>
+                            <input type="file" ref="shopImgInput" accept="image/*" @change="uploadShopImage" style="display:none">
+                        </div>
+                        <div class="flex-1 min-w-0"> <input v-model="newShopItem.name" class="input-box mb-2 !text-sm !py-2" placeholder="商品名稱">
+                            
+                            <div class="relative mb-2">
+                                <input v-model="newShopItem.category" class="input-box !mb-0 !text-[12px] !py-2 pr-10" placeholder="類別 (如：藥妝)" ref="categoryInput">
+                                <div v-if="newShopItem.category" 
+                                     @click="newShopItem.category = ''" 
+                                     class="absolute right-2 top-1/2 -translate-y-1/2 text-slate-300 cursor-pointer p-2 z-[60]">
+                                    <i class="fa-solid fa-circle-xmark text-[14px]"></i>
+                                </div>
+                            </div>
+                            <div v-if="existingCategories.length > 0" class="flex gap-2 overflow-x-auto no-scrollbar pb-3 mb-2 px-1">
+                                <span v-for="cat in existingCategories" 
+                                      :key="cat" 
+                                      @click="newShopItem.category = cat"
+                                      :style="{ 
+                                          backgroundColor: themes[activeTrip.themeKey].primary + '15', 
+                                          color: themes[activeTrip.themeKey].primary,
+                                          borderColor: newShopItem.category === cat ? themes[activeTrip.themeKey].primary : 'transparent'
+                                      }"
+                                      class="px-3 py-1.5 rounded-full text-[10px] font-bold border-2 transition-all whitespace-nowrap active:scale-90">
+                                    {{ cat }}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex gap-2 mb-4">
+                        <select v-model="newShopItem.currency" class="w-2/5 select-box !text-xs !h-[50px] !py-0">
+                            <option value="TWD">台幣 TWD</option>
+                            <option value="KRW">韓元 KRW</option>
+                            <option value="JPY">日幣 JPY</option>
+                        </select>
+                        <input v-model.number="newShopItem.price" type="number" inputmode="decimal" class="flex-1 input-box mb-0 !text-xs !h-[50px] !py-0" placeholder="輸入金額">
+                    </div>
+
+                    <button @click="addShopItem" class="w-full py-3 rounded-2xl text-white font-bold shadow-md" :style="{background: themes[activeTrip.themeKey].gradient}">加入清單</button>
+                </div>
+
+                <div class="flex justify-between items-center px-2 mb-2">
+                    <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">購物管理</span>
+                    <div class="flex items-center gap-2">
+                        <span class="text-[10px] font-bold text-slate-400">隱藏已購買</span>
+                        <div class="toggle-switch" :class="{'toggle-active': hideBought}" @click="hideBought = !hideBought"></div>
+                    </div>
+                </div>
+
+                <template v-if="Object.keys(groupedShoppingList).length > 0">
+                    <div v-for="(items, category) in groupedShoppingList" :key="category" class="mb-4">
+                        <div @click="toggleCategoryFold(category)" class="flex justify-between items-center p-4 bg-slate-50 rounded-2xl mb-2 cursor-pointer transition-all active:scale-95">
+                            <h3 class="text-xs font-black text-slate-500 flex items-center">
+                                <i class="fa-solid fa-tags mr-2 opacity-50"></i>
+                                {{ category }} 
+                                <span class="ml-2 px-2 py-0.5 bg-slate-200 text-slate-500 rounded-full text-[9px]">{{ items.length }}</span>
+                            </h3>
+                            <i class="fa-solid" :class="foldedCategories[category] ? 'fa-chevron-down' : 'fa-chevron-up'" class="text-[10px] text-slate-300"></i>
+                        </div>
+
+                        <div v-if="!foldedCategories[category]" class="flex overflow-x-auto gap-4 pb-4 no-scrollbar">
+                            <div v-for="item in items" :key="item.id" 
+                                 @click="toggleShopItemBought(item)"
+                                 class="card p-0 overflow-hidden relative cursor-pointer min-w-[160px] max-w-[160px] flex-shrink-0" :class="{'opacity-60 grayscale-[0.3]': item.bought}">
+                                
+                                <img v-if="item.image" :src="item.image" class="w-full h-32 object-cover">
+                                <div v-else class="w-full h-32 bg-slate-100 flex items-center justify-center text-slate-300">
+                                    <i class="fa-solid fa-bag-shopping text-3xl"></i>
+                                </div>
+                                
+                                <button @click.stop="editShopItem(item)" class="absolute top-2 left-2 bg-white/80 text-slate-400 w-7 h-7 rounded-full text-[10px] shadow-sm">
+                                    <i class="fa-solid fa-pen"></i>
+                                </button>
+                                
+                                <button @click.stop="removeShopItemById(item.id)" class="absolute top-2 right-2 bg-white/80 text-slate-400 w-7 h-7 rounded-full text-[10px] shadow-sm">
+                                    <i class="fa-solid fa-trash-can"></i>
+                                </button>
+                                
+                                <div class="p-3 bg-white">
+                                    <div class="font-bold text-slate-700 text-sm mb-1 truncate">{{ item.name }}</div>
+                                    <div class="flex flex-col gap-0.5">
+                                        <div class="text-xs font-black flex justify-between items-center" :style="{color: themes[activeTrip.themeKey].primary}">
+                                            <span>{{ item.currency === 'TWD' ? '台幣' : item.currency === 'KRW' ? '韓元' : '日幣' }} {{ item.price ? item.price.toLocaleString() : 0 }}</span>
+                                            <i v-if="item.bought" class="fa-solid fa-circle-check text-green-400"></i>
+                                        </div>
+                                        <div class="text-[10px] text-slate-400 font-bold italic">
+                                            <span v-if="item.currency === 'TWD'">
+                                                ≈ {{ selectedCountry === '韓國' ? (item.price * activeTrip.rates.KRW).toLocaleString() + ' KRW' : (item.price * activeTrip.rates.JPY).toLocaleString() + ' JPY' }}
+                                            </span>
+                                            <span v-else>
+                                                ≈ NT$ {{ Math.round(item.price / activeTrip.rates[item.currency]).toLocaleString() }}
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </template>
+                <div v-else class="text-center text-slate-300 py-10 font-bold">目前無待購買項目</div>
+
+                <div v-if="editingItem" class="fixed inset-0 z-[100] flex items-center justify-center p-6">
+                    <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" @click="cancelEdit"></div>
+                    <div class="card w-full max-w-sm relative z-10 shadow-2xl">
+                        <div class="flex justify-between items-center mb-4">
+                            <h3 class="font-bold text-slate-800">編輯商品</h3>
+                            <button @click="cancelEdit" class="text-slate-400"><i class="fa-solid fa-times"></i></button>
+                        </div>
+                        <div class="flex gap-4 mb-4">
+                            <div @click="$refs.editShopImgInput.click()" class="w-20 h-20 flex-shrink-0 bg-slate-50 border-2 border-dashed border-slate-200 rounded-2xl flex flex-col items-center justify-center cursor-pointer overflow-hidden">
+                                <img v-if="editingItem.image" :src="editingItem.image" class="w-full h-full object-cover">
+                                <i v-else class="fa-solid fa-image text-slate-300"></i>
+                                <input type="file" ref="editShopImgInput" accept="image/*" @change="uploadEditImage" style="display:none">
+                            </div>
+                            <div class="flex-1 min-w-0"> <input v-model="editingItem.name" class="input-box mb-2 !text-sm" placeholder="商品名稱">
+                                <input v-model="editingItem.category" list="category-list" class="input-box mb-0 !text-[12px]" placeholder="類別">
+                            </div>
+                        </div>
+                        <div class="flex gap-2 mb-6">
+                            <div class="flex-1">
+                                <select v-model="editingItem.currency" class="select-box mb-0 !text-xs w-full h-[50px]">
+                                    <option value="TWD">台幣 TWD</option>
+                                    <option value="KRW">韓元 KRW</option>
+                                    <option value="JPY">日幣 JPY</option>
+                                </select>
+                            </div>
+                            <div class="flex-1">
+                                <input v-model.number="editingItem.price" type="number" class="input-box mb-0 !text-xs w-full h-[50px]" placeholder="金額">
+                            </div>
+                        </div>
+                        <button @click="updateShopItem" class="w-full py-3 rounded-2xl text-white font-bold" :style="{background: themes[activeTrip.themeKey].gradient}">儲存修改</button>
+                    </div>
+                </div>
+            </div>
+
+            <div v-if="currentTab === 'tools'" class="animate-fade-in space-y-6">
+                <div class="card">
+                    <div class="section-title" :style="{color: themes[activeTrip.themeKey].primary}"><i class="fa-solid fa-exchange-alt mr-2"></i>匯率設定</div>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="text-[10px] text-slate-400 block mb-1">韓元 KRW</label>
+                            <input v-model.number="activeTrip.rates.KRW" type="number" inputmode="decimal" class="input-box mb-1" @change="saveTrips">
+                            <p class="text-[9px] text-slate-400 px-1">即時參考: {{ liveRates.KRW }} <span @click="activeTrip.rates.KRW = liveRates.KRW; saveTrips()" class="text-blue-400 underline cursor-pointer ml-1">套用</span></p>
+                        </div>
+                        <div>
+                            <label class="text-[10px] text-slate-400 block mb-1">日幣 JPY</label>
+                            <input v-model.number="activeTrip.rates.JPY" type="number" inputmode="decimal" class="input-box mb-1" @change="saveTrips">
+                            <p class="text-[9px] text-slate-400 px-1">即時參考: {{ liveRates.JPY }} <span @click="activeTrip.rates.JPY = liveRates.JPY; saveTrips()" class="text-blue-400 underline cursor-pointer ml-1">套用</span></p>
+                        </div>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="section-title" :style="{color: themes[activeTrip.themeKey].primary}"><i class="fa-solid fa-palette mr-2"></i>主題配色</div>
+                    <div class="flex gap-4 items-center px-2 overflow-x-auto no-scrollbar py-2">
+                        <div v-for="(t, key) in themes" 
+                             @click="activeTrip.themeKey = key; saveTrips()" 
+                             class="color-dot flex-shrink-0" 
+                             :class="{active: activeTrip.themeKey === key}" 
+                             :style="{background: t.gradient}">
+                        </div>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="section-title" :style="{color: themes[activeTrip.themeKey].primary}"><i class="fa-solid fa-location-arrow mr-2"></i>目的地設定</div>
+                    
+                    <label class="text-[10px] text-slate-400 block mb-1">國家</label>
+                    <select v-model="selectedCountry" @change="onCountryChange" class="select-box mb-4">
+                        <option value="韓國">韓國</option>
+                        <option value="日本">日本</option>
+                    </select>
+
+                    <label class="text-[10px] text-slate-400 block mb-1">城市</label>
+                    <select v-model="activeTrip.location" @change="onLocChange" class="select-box">
+                        <option v-for="city in cityDatabase[selectedCountry].cities" :key="city.label" :value="city">
+                            {{ city.label }}
+                        </option>
+                    </select>
+                </div>
+            </div>
+        </main>
+    </div>
+</div>
+
+<script>
+new Vue({
+    el: '#app',
+    data: {
+        activeTrip: null,
+        newTripName: '',
+        useTwdSettlement: false,
+        trips: JSON.parse(localStorage.getItem('my_trips')) || [],
+        currentTab: 'packing',
+        newItemTexts: [],
+        newCategoryName: '', 
+        newMemberName: '',
+        filterDate: null,
+        newExpense: { 
+            title: '', 
+            date: new Date().toISOString().substr(0, 10),
+            rawAmount: null, 
+            currency: 'TWD', 
+            payer: '自己', 
+            splitWith: [] 
+        },
+        newShopItem: { name: '', price: null, currency: 'TWD', image: null, category: '', bought: false },
+        editingItem: null,
+        hideBought: false,
+        foldedCategories: {},
+        liveRates: { KRW: 0, JPY: 0 },
+        weather: { temp: '--', description: '載入中', icon: 'fa-solid fa-sun', iconColor: '#F59E0B', high: '--', low: '--', apparent: '--', rain_prob: 0, snow_prob: 0, hourly: [] },
+        themes: {
+            'blue': { primary: '#90CAF9', gradient: 'linear-gradient(135deg, #F0F7FF 0%, #E3F2FD 50%, #BBDEFB 100%)' },
+            'pink': { primary: '#F48FB1', gradient: 'linear-gradient(135deg, #FFF5F8 0%, #FCE4EC 50%, #F8BBD0 100%)' },
+            'morandi-blue': { primary: '#A9B4C2', gradient: 'linear-gradient(135deg, #F0F4F8 0%, #D9E2EC 50%, #BCCCDC 100%)' },
+            'morandi-green': { primary: '#B5C4B1', gradient: 'linear-gradient(135deg, #F1F3F0 0%, #E2E7E1 50%, #D0D9CD 100%)' },
+            'morandi-rose': { primary: '#D4A5A5', gradient: 'linear-gradient(135deg, #FFF0F0 0%, #F8E3E3 50%, #EBCBCB 100%)' },
+            'morandi-gray': { primary: '#C4C4C4', gradient: 'linear-gradient(135deg, #F5F5F5 0%, #EEEEEE 50%, #E0E0E0 100%)' },
+            'morandi-brown': { primary: '#D9B99B', gradient: 'linear-gradient(135deg, #FAF3EB 0%, #F2E4D4 50%, #E6D2BE 100%)' },
+            'lavender': { primary: '#B4A0E5', gradient: 'linear-gradient(135deg, #F4F0FF 0%, #E6DFFF 50%, #D4C4FA 100%)' },
+            'mint': { primary: '#94C9A9', gradient: 'linear-gradient(135deg, #F0F9F4 0%, #E0F2E9 50%, #C4E3D4 100%)' },
+            'peach': { primary: '#F2A68D', gradient: 'linear-gradient(135deg, #FFF5F0 0%, #FDE4D7 50%, #FACDB9 100%)' },
+            'matcha': { primary: '#A5B48B', gradient: 'linear-gradient(135deg, #F4F6F0 0%, #E7ECD8 50%, #D5DEC4 100%)' },
+            'sunshine': { primary: '#E4C56B', gradient: 'linear-gradient(135deg, #FFFCE0 0%, #FFF59D 50%, #FFE082 100%)' }
+        },
+        tabs: [
+            { id: 'packing', name: '行李', icon: 'fa-solid fa-suitcase' },
+            { id: 'shopping', name: '購物', icon: 'fa-solid fa-cart-shopping' }, 
+            { id: 'expense', name: '分帳', icon: 'fa-solid fa-wallet' },
+            { id: 'tools', name: '設定', icon: 'fa-solid fa-sliders' }
+        ],
+        selectedCountry: '韓國',
+        cityDatabase: {
+            '韓國': { cities: [{label:'首爾',lat:37.56,lon:126.97},{label:'釜山',lat:35.17,lon:129.07},{label:'濟州',lat:33.49,lon:126.53},{label:'大邱',lat:35.87,lon:128.60},{label:'清州',lat:36.63,lon:127.48},{label:'仁川',lat:37.45,lon:126.70},{label:'慶州',lat:35.85,lon:129.22},{label:'全州',lat:35.82,lon:127.14},{label:'江陵',lat:37.75,lon:128.87},{label:'水原',lat:37.26,lon:127.00},{label:'春川',lat:37.88,lon:127.73},{label:'束草',lat:38.20,lon:128.59}] },
+            '日本': { cities: [{label:'東京',lat:35.68,lon:139.76},{label:'大阪',lat:34.69,lon:135.50},{label:'札幌',lat:43.06,lon:141.35},{label:'福岡',lat:33.59,lon:130.40},{label:'名古屋',lat:35.18,lon:136.90},{label:'沖繩',lat:26.21,lon:127.68},{label:'熊本',lat:32.80,lon:130.70},{label:'仙台',lat:38.26,lon:140.87},{label:'高松',lat:34.34,lon:134.04},{label:'岡山',lat:34.66,lon:133.91},{label:'廣島',lat:34.38,lon:132.45},{label:'松山',lat:33.83,lon:132.76},{label:'函館',lat:41.76,lon:140.72},{label:'小松',lat:36.40,lon:136.45},{label:'宮崎',lat:31.91,lon:131.42},{label:'鹿兒島',lat:31.59,lon:130.55},{label:'高知',lat:33.56,lon:133.53},{label:'佐賀',lat:33.26,lon:130.30},{label:'茨城',lat:36.34,lon:140.41},{label:'花卷',lat:39.42,lon:141.13},{label:'秋田',lat:39.72,lon:140.10},{label:'福島',lat:37.23,lon:140.43},{label:'新潟',lat:37.92,lon:139.02},{label:'旭川',lat:43.77,lon:142.36},{label:'米子',lat:35.43,lon:133.33},{label:'京都',lat:35.01,lon:135.76},{label:'奈良',lat:34.68,lon:135.83},{label:'橫濱',lat:35.44,lon:139.63},{label:'金澤',lat:36.56,lon:136.65},{label:'輕井澤',lat:36.35,lon:138.63},{label:'日光',lat:36.75,lon:139.61},{label:'石垣島',lat:24.34,lon:124.15},{label:'宮古島',lat:24.80,lon:125.28}] }
+        }
+    },
+    computed: {
+        expenseDates() {
+            if (!this.activeTrip || !this.activeTrip.expenses) return [];
+            const dates = this.activeTrip.expenses.map(e => e.date);
+            return [...new Set(dates)].sort((a, b) => new Date(b) - new Date(a));
+        },
+        existingCategories() {
+            if (!this.activeTrip || !this.activeTrip.shoppingData) return [];
+            const cats = this.activeTrip.shoppingData
+                .map(item => item.category)
+                .filter(cat => cat && cat.trim() !== '');
+            return [...new Set(cats)];
+        },
+        filteredExpenses() {
+            if (!this.activeTrip || !this.activeTrip.expenses) return [];
+            if (!this.filterDate) return this.activeTrip.expenses;
+            return this.activeTrip.expenses.filter(e => e.date === this.filterDate);
+        },
+        groupedShoppingList() {
+            if (!this.activeTrip || !this.activeTrip.shoppingData) return {};
+            let filtered = this.activeTrip.shoppingData;
+            if (this.hideBought) {
+                filtered = filtered.filter(item => !item.bought);
+            }
+            const groups = {};
+            filtered.forEach(item => {
+                const cat = item.category || '未分類';
+                if (!groups[cat]) groups[cat] = [];
+                groups[cat].push(item);
+            });
+            Object.keys(groups).forEach(cat => {
+                groups[cat].sort((a, b) => (a.bought === b.bought) ? 0 : a.bought ? 1 : -1);
+            });
+            return groups;
+        },
+        groupedSettlements() {
+            if (!this.activeTrip || this.activeTrip.expenses.length === 0) return {};
+            const modeCurrencies = this.useTwdSettlement ? ['TWD'] : ['TWD', 'KRW', 'JPY'];
+            let groups = {};
+            modeCurrencies.forEach(curKey => {
+                const bal = {};
+                this.activeTrip.members.forEach(m => bal[m] = 0);
+                this.activeTrip.expenses.forEach(e => {
+                    let amt = 0;
+                    if (this.useTwdSettlement) { 
+                        amt = e.currency === 'TWD' ? e.rawAmount : e.rawAmount / this.activeTrip.rates[e.currency]; 
+                    } 
+                    else { 
+                        if (e.currency !== curKey) return; 
+                        amt = e.rawAmount; 
+                    }
+                    const splitWith = (e.splitWith && e.splitWith.length > 0) ? e.splitWith : this.activeTrip.members;
+                    bal[e.payer] += amt;
+                    const per = Math.floor((amt / splitWith.length) * 100) / 100;
+                    const totalShares = per * splitWith.length;
+                    const diff = amt - totalShares;
+                    splitWith.forEach((m, idx) => { if (bal.hasOwnProperty(m)) { bal[m] -= per; if (idx === 0) bal[m] -= diff; } });
+                });
+                const creds = [], debs = [];
+                for (let m in bal) { if (bal[m] > 0.1) creds.push({ name: m, amount: bal[m] }); else if (bal[m] < -0.1) debs.push({ name: m, amount: -bal[m] }); }
+                let results = [];
+                debs.forEach(d => { creds.forEach(c => { if (d.amount > 0 && c.amount > 0) { const pay = Math.min(d.amount, c.amount); results.push({ text: `${d.name} ➔ 給 ${c.name} ${Math.round(pay).toLocaleString()}` }); d.amount -= pay; c.amount -= pay; } }); });
+                if (results.length > 0) groups[curKey] = results;
+            });
+            return groups;
+        }
+    },
+    methods: {
+        createTrip() {
+            if (!this.newTripName) return;
+            const trip = { id: Date.now(), name: this.newTripName, themeKey: 'blue', location: { label: '首爾', lat: 37.56, lon: 126.97 }, members: ['自己'], expenses: [], shoppingData: [], packingData: [{ name: '隨身行李', items: [{text:'護照',checked:false},{text:'手機',checked:false},{text:'信用卡',checked:false}] }], rates: { KRW: 40, JPY: 4.5 }, coverImage: null };
+            this.trips.push(trip); this.newTripName = ''; this.saveTrips();
+        },
+        selectTrip(trip) {
+            this.activeTrip = trip; 
+            this.filterDate = null;
+            if (!this.activeTrip.shoppingData) this.$set(this.activeTrip, 'shoppingData', []);
+            if (this.cityDatabase['日本'].cities.some(c => c.label === trip.location.label)) { this.selectedCountry = '日本'; } else { this.selectedCountry = '韓國'; }
+            this.newItemTexts = trip.packingData.map(() => ''); 
+            this.$set(this.newExpense, 'splitWith', [...trip.members]); 
+            this.fetchWeather();
+        },
+        deleteTrip(id) { if (confirm('確定刪除整趟旅程資料？')) { this.trips = this.trips.filter(t => t.id !== id); this.saveTrips(); } },
+        saveTrips() { 
+            try {
+                localStorage.setItem('my_trips', JSON.stringify(this.trips)); 
+            } catch (e) {
+                alert('儲存空間已滿！請嘗試刪除一些舊照片或不需要的旅程。');
+            }
+        },
+        updateTripName(e) { this.activeTrip.name = e.target.innerText; this.saveTrips(); },
+        addMember() { if (this.newMemberName) { this.activeTrip.members.push(this.newMemberName); this.newExpense.splitWith.push(this.newMemberName); this.newMemberName = ''; this.saveTrips(); } },
+        
+        removeMember(idx) { 
+            const name = this.activeTrip.members[idx]; 
+            
+            const hasExpenseRecord = this.activeTrip.expenses && this.activeTrip.expenses.some(exp => 
+                exp.payer === name || (exp.splitWith && exp.splitWith.includes(name))
+            );
+            
+            if (hasExpenseRecord) {
+                alert(`「${name}」已有相關的帳務紀錄，無法直接刪除喔！請先移除相關支出。`);
+                return;
+            }
+
+            if (confirm(`確定要刪除旅伴「${name}」嗎？`)) {
+                this.activeTrip.members.splice(idx, 1); 
+                this.newExpense.splitWith = this.newExpense.splitWith.filter(m => m !== name); 
+                this.saveTrips(); 
+            }
+        },
+
+        toggleSplitMember(name) { const idx = this.newExpense.splitWith.indexOf(name); if (idx > -1) { if (this.newExpense.splitWith.length > 1) this.newExpense.splitWith.splice(idx, 1); } else { this.newExpense.splitWith.push(name); } },
+        
+        addExpense() { 
+            if (!this.newExpense.title) {
+                alert('請輸入項目名稱！');
+                return;
+            }
+            if (!this.newExpense.rawAmount || this.newExpense.rawAmount <= 0) {
+                alert('金額必須大於 0！');
+                return;
+            }
+            if (this.newExpense.splitWith.length === 0) {
+                alert('請至少選擇一位分攤對象！');
+                return;
+            }
+
+            this.activeTrip.expenses.push({ ...this.newExpense, splitWith: [...this.newExpense.splitWith] }); 
+            this.newExpense.title = ''; 
+            this.newExpense.rawAmount = null; 
+            this.newExpense.date = new Date().toISOString().substr(0, 10);
+            this.newExpense.splitWith = [...this.activeTrip.members]; 
+            this.saveTrips(); 
+        },
+
+        removeExpenseByItem(item) {
+            if (confirm('確定要刪除這筆支出紀錄嗎？')) {
+                const index = this.activeTrip.expenses.indexOf(item);
+                if (index > -1) {
+                    this.activeTrip.expenses.splice(index, 1);
+                    this.saveTrips();
+                }
+            }
+        },
+        addNewCategory() {
+            if (this.newCategoryName) {
+                this.activeTrip.packingData.push({ name: this.newCategoryName, items: [] });
+                this.newItemTexts.push('');
+                this.newCategoryName = '';
+                this.saveTrips();
+            }
+        },
+        addItem(i) { if (this.newItemTexts[i]) { this.activeTrip.packingData[i].items.push({ text: this.newItemTexts[i], checked: false }); this.$set(this.newItemTexts, i, ''); this.saveTrips(); } },
+        toggleItem(c, i) { this.activeTrip.packingData[c].items[i].checked = !this.activeTrip.packingData[c].items[i].checked; this.saveTrips(); },
+        removeCategory(i) { this.activeTrip.packingData.splice(i, 1); this.newItemTexts.splice(i, 1); this.saveTrips(); },
+        
+        compressImage(file, callback) {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    let width = img.width;
+                    let height = img.height;
+                    const maxSize = 800;
+                    if (width > height) {
+                        if (width > maxSize) { height *= maxSize / width; width = maxSize; }
+                    } else {
+                        if (height > maxSize) { width *= maxSize / height; height = maxSize; }
+                    }
+                    canvas.width = width;
+                    canvas.height = height;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, width, height);
+                    const dataUrl = canvas.toDataURL('image/jpeg', 0.7);
+                    callback(dataUrl);
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        },
+
+        uploadShopImage(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            this.compressImage(file, (dataUrl) => {
+                this.newShopItem.image = dataUrl;
+            });
+        },
+        addShopItem() {
+            if (!this.newShopItem.name) return;
+            const itemToAdd = { ...this.newShopItem, id: Date.now() + Math.random() };
+            this.activeTrip.shoppingData.push(itemToAdd);
+            const currentCategory = this.newShopItem.category;
+            this.newShopItem = { name: '', price: null, currency: 'TWD', image: null, category: currentCategory, bought: false };
+            this.saveTrips();
+        },
+        editShopItem(item) { this.editingItem = JSON.parse(JSON.stringify(item)); },
+        cancelEdit() { this.editingItem = null; },
+        uploadEditImage(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            this.compressImage(file, (dataUrl) => {
+                this.editingItem.image = dataUrl;
+            });
+        },
+        updateShopItem() {
+            const index = this.activeTrip.shoppingData.findIndex(i => i.id === this.editingItem.id);
+            if (index !== -1) {
+                this.$set(this.activeTrip.shoppingData, index, this.editingItem);
+                this.saveTrips();
+                this.editingItem = null;
+            }
+        },
+        toggleShopItemBought(item) { item.bought = !item.bought; this.saveTrips(); },
+        removeShopItemById(id) { this.activeTrip.shoppingData = this.activeTrip.shoppingData.filter(i => i.id !== id); this.saveTrips(); },
+        toggleCategoryFold(category) { this.$set(this.foldedCategories, category, !this.foldedCategories[category]); },
+        onCountryChange() { const firstCity = this.cityDatabase[this.selectedCountry].cities[0]; this.activeTrip.location = firstCity; this.onLocChange(); },
+        onLocChange() { this.fetchWeather(); this.saveTrips(); },
+        async fetchWeather() {
+            try {
+                const url = `https://api.open-meteo.com/v1/forecast?latitude=${this.activeTrip.location.lat}&longitude=${this.activeTrip.location.lon}&current_weather=true&hourly=temperature_2m,precipitation_probability&daily=temperature_2m_max,temperature_2m_min&timezone=auto`;
+                const res = await fetch(url); const data = await res.json();
+                const current = data.current_weather; const code = current.weathercode;
+                this.weather.temp = Math.round(current.temperature);
+                if (code === 0) { this.weather.description = '晴朗'; this.weather.icon = 'fa-solid fa-sun'; this.weather.iconColor = '#F59E0B'; }
+                else if (code <= 3) { this.weather.description = '多雲'; this.weather.icon = 'fa-solid fa-cloud'; this.weather.iconColor = '#94A3B8'; }
+                else if (code >= 51 && code <= 67) { this.weather.description = '下雨'; this.weather.icon = 'fa-solid fa-cloud-showers-heavy'; this.weather.iconColor = '#60A5FA'; }
+                else if (code >= 71 && code <= 77) { this.weather.description = '下雪'; this.weather.icon = 'fa-solid fa-snowflake'; this.weather.iconColor = '#BAE6FD'; }
+                else { this.weather.description = '降雨'; this.weather.icon = 'fa-solid fa-cloud-rain'; this.weather.iconColor = '#60A5FA'; }
+                this.weather.high = Math.round(data.daily.temperature_2m_max[0]);
+                this.weather.low = Math.round(data.daily.temperature_2m_min[0]);
+                this.weather.apparent = Math.round(current.temperature - 2); 
+                const currentHourIndex = new Date().getHours();
+                this.weather.rain_prob = data.hourly.precipitation_probability[currentHourIndex] || 0;
+                const hourlyData = [];
+                for(let i=0; i<6; i++) {
+                    const idx = (currentHourIndex + i) % 24;
+                    hourlyData.push({ time: `${idx}:00`, temp: Math.round(data.hourly.temperature_2m[idx]), pop: data.hourly.precipitation_probability[idx] });
+                }
+                this.weather.hourly = hourlyData;
+            } catch (e) {}
+        },
+        uploadImage(e) { 
+            const file = e.target.files[0];
+            if (!file) return;
+            this.compressImage(file, (dataUrl) => {
+                this.activeTrip.coverImage = dataUrl;
+                this.saveTrips();
+            });
+        }
+    },
+    mounted() {
+        window.scrollTo(0, 1);
+        fetch('https://open.er-api.com/v6/latest/TWD').then(r => r.json()).then(data => {
+            this.liveRates.KRW = Math.round(data.rates.KRW * 100) / 100;
+            this.liveRates.JPY = Math.round(data.rates.JPY * 100) / 100;
+        });
+    }
+});
+</script>
+</body>
+</html>
